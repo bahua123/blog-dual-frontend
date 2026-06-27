@@ -1,0 +1,867 @@
+{% extends 'share_layout/base.html' %}
+{% load blog_tags %}
+{% load i18n %}
+
+{% block header %}
+    <title>{{ seo_title|default:SITE_NAME }}</title>
+    <meta name="description" content="{{ seo_description|default:SITE_DESCRIPTION }}"/>
+    <meta name="keywords" content="{{ seo_keywords|default:SITE_KEYWORDS }}"/>
+    <link rel="canonical" href="{{ article.get_full_url }}"/>
+    <style>
+    /* 1. 动画与容器基础 */
+    .ai-message-animate { animation: fadeIn 0.3s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    #ai-chat-content {
+        display: flex;
+        flex-direction: column;
+        gap: 16px; 
+        padding: 20px;
+        overflow-x: hidden; /* 防止横向溢出 */
+    }
+
+    /* 2. 消息包装层：强制换行，解决重叠核心 */
+    .message-wrapper {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        margin-bottom: 4px; /* 包装层间距 */
+    }
+    .ai-wrap { align-items: flex-start; }
+    .user-wrap { align-items: flex-end; }
+
+    /* 3. 气泡基础：解决“框不住文字”的关键 */
+    .ai-reply-item, .user-reply-item {
+        padding: 12px 16px;
+        border-radius: 16px;
+        line-height: 1.6;
+        max-width: 85%;
+        word-break: break-word; /* 强制折行，防止撑爆框 */
+        font-size: 14px;
+        height: auto;           /* 确保高度自适应 */
+        display: inline-block;  /* 内部块布局 */
+        position: relative;
+    }
+
+    /* AI 气泡额外处理：确保 Markdown 内容在内部 */
+    .ai-reply-item { 
+        background: #f1f0f0; 
+        color: #333; 
+        border-bottom-left-radius: 4px;
+        width: fit-content;    /* 宽度随文字走，但不超过 max-width */
+        transition: all 0.2s ease-out; /* 让背景框的变化带有过渡 */
+        animation: slideIn 0.3s ease-out; /* 气泡刚出现时的动画 */
+    }
+
+    /* 思考中的三个闪烁小点 */
+.typing-dots {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 4px 0;
+}
+
+.typing-dots span {
+    width: 6px;
+    height: 6px;
+    background-color: #999;
+    border-radius: 50%;
+    display: inline-block;
+    animation: typing-bounce 1.4s infinite ease-in-out both;
+}
+
+.typing-dots span:nth-child(1) { animation-delay: -0.32s; }
+.typing-dots span:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes typing-bounce {
+    0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
+    40% { transform: scale(1); opacity: 1; }
+}
+
+/* 气泡滑入动画 */
+@keyframes slideIn {
+    from { 
+        opacity: 0; 
+        transform: translateX(-15px); /* 从左侧一点点滑入 */
+    }
+    to { 
+        opacity: 1; 
+        transform: translateX(0); 
+    }
+}
+
+    .user-reply-item { 
+        background: #7367f0; 
+        color: white; 
+        border-bottom-right-radius: 4px; 
+    }
+
+    /* 4. Markdown 内部修正：消除自带的 margin 干扰 */
+    .markdown-body { background: transparent !important; font-size: 14px; }
+    .markdown-body p { margin-bottom: 10px; line-height: 1.6; }
+    .markdown-body p:last-child { margin-bottom: 0; }
+    .markdown-body code { background: rgba(0,0,0,0.05); padding: 2px 4px; border-radius: 4px; }
+    .markdown-body ul, .markdown-body ol { padding-left: 20px; }
+
+    @media (max-width: 768px) {
+    #ai-chat-container { /* 假设这是你的侧边栏总容器 */
+        width: 100% !important;
+        right: 0 !important;
+        border-radius: 0 !important;
+    }
+    .ai-reply-item, .user-reply-item {
+        max-width: 92%; /* 手机端气泡可以宽一点 */
+    }
+}
+
+#ai-assistant-bubble {
+    background: #7367f0 !important; /* 纯色 */
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+#ai-assistant-bubble:hover {
+    background: #5a4db8 !important; /* 更深的纯色 */
+    box-shadow: 0 12px 24px rgba(90, 77, 184, 0.4);
+}
+
+/* 三连按钮样式 */
+.three-actions {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    margin: 30px 0;
+}
+
+.action-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.2s;
+}
+
+.action-btn:hover {
+    transform: scale(1.1);
+}
+
+.action-btn svg {
+    width: 32px;
+    height: 32px;
+}
+
+.action-btn span {
+    display: block;
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 4px;
+}
+
+.action-btn div {
+    font-size: 12px;
+    color: #666;
+    margin-top: 2px;
+}
+
+.heart-animation {
+    position: relative;
+}
+
+#heart-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 9999;
+}
+
+@keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-100px) scale(1.5); }
+}
+
+/* 点赞成功后的样式 */
+.like-btn.liked .like-svg {
+    fill: #ff6b6b;
+    stroke: #ff6b6b;
+}
+.like-btn.liked .like-count {
+    color: #ff6b6b !important;
+    font-weight: bold;
+}
+
+/* 点踩成功后的样式 */
+.dislike-btn.disliked .dislike-svg {
+    fill: #666;
+    stroke: #666;
+}
+.dislike-btn.disliked .dislike-count {
+    color: #666 !important;
+    font-weight: bold;
+}
+
+/* 转发按钮悬停效果 */
+.share-wrapper {
+    position: relative;
+}
+
+.share-wrapper:hover .share-count {
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.share-wrapper:hover .share-hover-text {
+    display: block !important;
+    animation: slideDown 0.2s ease-out;
+}
+
+.share-wrapper:hover .qrcode-popup {
+    display: block !important;
+    animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -10px);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+/* 二维码弹窗 */
+.qrcode-popup {
+    pointer-events: none; /* 让鼠标可以穿透点击到按钮 */
+}
+
+.share-wrapper:hover .qrcode-popup {
+    display: block;
+}
+
+/* 点击复制后反馈 */
+.copy-success {
+    background: #3b82f6 !important;
+    color: white !important;
+}
+
+/* 转发成功后的样式（用于数字+1后） */
+.share-btn.shared .share-svg {
+    fill: #3b82f6;
+    stroke: #3b82f6;
+}
+.share-btn.shared .share-count {
+    color: #3b82f6 !important;
+    font-weight: bold;
+}
+
+.reward-btn {
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease !important;
+}
+
+.reward-btn:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: 0 8px 25px rgba(115,103,240,0.5) !important;
+}
+
+.reward-btn .reward-text,
+.reward-btn .reward-hover-text {
+    transition: opacity 0.2s ease;
+}
+
+.reward-btn:hover .reward-text {
+    opacity: 0;
+}
+
+.reward-btn:hover .reward-hover-text {
+    display: inline-block !important;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    animation: slideUp 0.2s ease-out;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(-50%);
+    }
+}
+
+</style>
+{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    <div id="primary" class="site-content lg:col-span-8">
+        <div id="content" role="main" class="max-w-5xl mx-auto px-0 sm:px-4">
+            
+            {% load_article_detail article False user %}
+            
+            <!-- 三连按钮区域 - 放在打赏区域上面 -->
+            <div class="three-actions" style="display: flex; justify-content: center; gap: 30px; margin: 30px 0;">
+                <!-- 点赞按钮 -->
+                <button class="action-btn like-btn" data-id="{{ article.id }}" style="background: none; border: none; cursor: pointer; text-align: center; transition: all 0.2s;">
+                    <svg class="like-svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="2" style="transition: all 0.2s;">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                    </svg>
+                    <span class="like-count" style="display: block; font-size: 16px; font-weight: bold; margin-top: 4px; color: #ff6b6b; transition: color 0.2s;">{{ article.likes|default:0 }}</span>
+                    <div style="font-size: 12px; color: #666; margin-top: 2px;">点赞</div>
+                </button>
+
+                <!-- 点踩按钮 -->
+                <button class="action-btn dislike-btn" data-id="{{ article.id }}" style="background: none; border: none; cursor: pointer; text-align: center; transition: all 0.2s;">
+                    <svg class="dislike-svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#666" stroke-width="2" style="transition: all 0.2s;">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018a2 2 0 01.485.06l3.76.94m-7 10v5a2 2 0 002 2h.096c.5 0 .905-.405.905-.904 0-.715.211-1.413.608-2.008L17 13V4m-7 10h2m5-10h2a2 2 0 012 2v6a2 2 0 01-2 2h-2.5"/>
+                    </svg>
+                    <span class="dislike-count" style="display: block; font-size: 16px; font-weight: bold; margin-top: 4px; color: #666; transition: color 0.2s;">{{ article.dislikes|default:0 }}</span>
+                    <div style="font-size: 12px; color: #666; margin-top: 2px;">点踩</div>
+                </button>
+
+                <!-- 转发按钮（带二维码）- 放在三连按钮区域内，替换原有的转发按钮 -->
+                <div class="share-wrapper" style="position: relative;">
+                    <button class="action-btn share-btn" data-id="{{ article.id }}" style="background: none; border: none; cursor: pointer; text-align: center; transition: all 0.2s;">
+                        <svg class="share-svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" style="transition: all 0.2s;">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                        </svg>
+                        <span class="share-count" style="display: block; font-size: 16px; font-weight: bold; margin-top: 4px; color: #3b82f6;">{{ article.shares|default:0 }}</span>
+                        <span class="share-hover-text" style="display: none; position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #3b82f6; white-space: nowrap; background: white; padding: 2px 8px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">点击复制</span>
+                        <div style="font-size: 12px; color: #666; margin-top: 2px;">转发</div>
+                    </button>
+                    
+                    <!-- 二维码弹窗 - 悬停时显示 -->
+                    <div class="qrcode-popup" style="display: none; position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: white; padding: 15px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 1000; width: 180px; text-align: center;">
+                        <div class="qrcode-container" style="width: 150px; height: 150px; margin: 0 auto 10px;">
+                            <div id="qrcode"></div>
+                        </div>
+                        <p style="font-size: 12px; color: #666; margin: 5px 0;">手机扫码阅读</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="qrcode-modal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 10001;">
+                <div id="qrcode"></div>
+                <p style="text-align: center; margin-top: 10px;">手机扫码阅读</p>
+                <button onclick="closeQR()" style="margin-top: 10px; padding: 5px 15px;">关闭</button>
+            </div>
+
+            <!-- 原来的打赏区域 -->
+            <div id="custom-reward-box" style="display: block !important; visibility: visible !important; margin: 60px auto; text-align: center; clear: both;">
+                <p style="color: #666; font-size: 14px; margin-bottom: 15px;">您的支持是我最大的动力 ☕</p>
+                <button type="button" 
+                        class="reward-btn"
+                        onclick="document.getElementById('custom-reward-modal').style.display='flex'" 
+                        style="background: linear-gradient(135deg, #7367f0 0%, #ce9ffc 100%) !important; color: white !important; border: none !important; padding: 12px 35px !important; border-radius: 50px !important; cursor: pointer !important; font-weight: bold !important; display: inline-block !important; box-shadow: 0 4px 15px rgba(115,103,240,0.3) !important; transition: all 0.3s ease !important;">
+                    <span class="reward-text">投喂打赏</span>
+                    <span class="reward-hover-text" style="display: none;">请我喝咖啡 ☕</span>
+                </button>
+
+                <div id="custom-reward-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999999; align-items: center; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="background: white; padding: 30px; border-radius: 20px; width: 90%; max-width: 420px; position: relative; text-align: center;">
+                        <span onclick="document.getElementById('custom-reward-modal').style.display='none'" style="position: absolute; right: 20px; top: 10px; font-size: 30px; cursor: pointer; color: #999;">&times;</span>
+                        <h3 style="color: #333; margin-bottom: 25px; font-size: 18px; font-weight: bold;">感谢您的鼓励</h3>
+                        <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: nowrap;">
+                            <div style="width: 160px;">
+                                <img src="/media/editor/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_20260210181132_21_309_20260210182715167821.jpg" style="width: 100%; height: auto; border-radius: 10px; border: 1px solid #eee; display: block;">
+                                <p style="margin-top: 8px; font-size: 12px; color: #1aad19;">微信支付</p>
+                            </div>
+                            <div style="width: 160px;">
+                                <img src="/media/editor/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_20260210181139_22_309_20260210182737580244.jpg" style="width: 100%; height: auto; border-radius: 10px; border: 1px solid #eee; display: block;">
+                                <p style="margin-top: 8px; font-size: 12px; color: #02a9f1;">支付宝支付</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if article.type == 'a' %}
+                <nav class="nav-single">
+                    <h3 class="assistive-text">文章导航</h3>
+                    {% if next_article %}
+                        <span class="nav-previous"><a href="{{ next_article.get_absolute_url }}" rel="prev"><span class="meta-nav">&larr;</span> {{ next_article.title }}</a></span>
+                    {% endif %}
+                    {% if prev_article %}
+                        <span class="nav-next"><a href="{{ prev_article.get_absolute_url }}" rel="next">{{ prev_article.title }} <span class="meta-nav">&rarr;</span></a></span>
+                    {% endif %}
+                </nav>
+            {% endif %}
+
+            {% if article.comment_status == "o" and OPEN_SITE_COMMENT %}
+                {% include 'comments/tags/comment_list_modern.html' %}
+                {% if user.is_authenticated %}
+                    {% include 'comments/tags/post_comment_modern.html' %}
+                {% else %}
+                    <hr class="my-12 border-t-2 border-gray-300 dark:border-gray-600">
+                    <div class="comments-area p-6 bg-gradient-to-r from-primary-50 to-blue-50 dark:from-gray-800 dark:to-gray-900 rounded-lg border border-primary-200 dark:border-gray-700">
+                        <div class="flex items-start space-x-4">
+                            <svg class="w-8 h-8 text-primary-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                            </svg>
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">登录后发表评论</h3>
+                                <p class="text-gray-700 dark:text-gray-300 mb-4">
+                                    您还没有登录，请先 <a href="{% url 'account:login' %}?next={{ request.get_full_path }}" class="text-primary-600 dark:text-primary-400 font-medium hover:underline" rel="nofollow" hx-boost="false">登录</a> 后发表评论。
+                                </p>
+                                {% load oauth_tags %}
+                                <div class="flex flex-wrap gap-2">{% load_oauth_applications request %}</div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            {% endif %}
+
+        </div> </div> <aside id="secondary" class="widget-area lg:col-span-4">
+        {% load_sidebar user "p" %}
+    </aside>
+</div> 
+
+<!-- AI 助手按钮和窗口 (保持不变) -->
+<div id="ai-assistant-bubble" 
+     style="position: fixed; bottom: 30px; right: 95px; width: 56px; height: 56px; background: linear-gradient(135deg, #7367f0 0%, #ce9ffc 100%); border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 15px rgba(115, 103, 240, 0.4); z-index: 9999;">
+    <svg xmlns="http://www.w3.org/2000/svg" style="width:24px;height:24px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+    </svg>
+</div>
+
+<div id="ai-window" 
+     style="display: none; position: fixed; bottom: 100px; right: 30px; width: 380px; max-width: 90vw; height: 550px; background: white; border-radius: 20px; box-shadow: 0 15px 40px rgba(0,0,0,0.2); z-index: 10000; flex-direction: column; overflow: hidden; border: 1px solid rgba(0,0,0,0.1);">
+    
+    <div style="background: #7367f0; color: white; padding: 18px; display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 600;">DeepSeek 智能助手</span>
+        <button onclick="toggleAIWindow()" style="background: none; border: none; color: white; cursor: pointer; font-size: 24px;">&times;</button>
+    </div>
+
+    <div style="padding: 10px 15px; background: #f0f2f5; display: flex; gap: 8px;">
+        <button onclick="sendToAI('请帮我总结这篇文章')" style="background: white; border: 1px solid #7367f0; color: #7367f0; padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;">✨ 总结全文</button>
+        <button onclick="sendToAI('这篇文章的关键词？')" style="background: white; border: 1px solid #7367f0; color: #7367f0; padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;">🏷️ 关键词</button>
+    </div>
+
+    <div id="ai-chat-content" style="flex: 1; padding: 20px; overflow-y: auto; background: #fff; display: flex; flex-direction: column; gap: 4px;">
+        <div style="display: flex; justify-content: flex-start; width: 100%; margin-bottom: 12px;">
+            <div class="ai-reply-item" style="background-color: #f1f0f0; color: #333; padding: 10px 16px; border-radius: 15px 15px 15px 2px; max-width: 85%; font-size: 14px;">
+                你好！我是 AI 助手。关于这篇文章，你想了解什么？
+            </div>
+        </div>
+    </div>
+
+    <div style="padding: 15px; background: white; border-top: 1px solid #eee;">
+        <div style="display: flex; gap: 8px; background: #f0f2f5; padding: 6px; border-radius: 24px;">
+            <input type="text" id="ai-input" placeholder="输入问题..." style="flex: 1; border: none; background: transparent; padding: 8px 12px; outline: none; font-size: 14px;">
+            
+            <button id="ai-send-btn" onclick="sendToAI()" 
+                    style="background: #7367f0; color: white; border: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s ease;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                </svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 点赞动画容器 -->
+<div id="heart-container"></div>
+
+<script>
+// ==========================================
+// 原有的 AI 助手脚本 (保持不变)
+// ==========================================
+window.scrollToText = function(searchText) {
+    const entryContent = document.querySelector('.entry-content') || 
+                         document.querySelector('.article-content') || 
+                         document.getElementById('primary'); 
+    
+    if (!entryContent) return;
+
+    const paras = Array.from(entryContent.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li'));
+    
+    for (let p of paras) {
+        if (p.innerText.includes(searchText)) {
+            p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            p.style.backgroundColor = "#fff3cd";
+            setTimeout(() => { p.style.backgroundColor = "transparent"; }, 2500);
+            return;
+        }
+    }
+    console.warn("未能匹配到内容:", searchText);
+};
+
+window.initArticleAnchors = function() {
+    console.log("AI 语义检索模式已就绪");
+};
+
+(function() {
+    window.addEventListener('load', window.initArticleAnchors);
+    document.body.addEventListener('htmx:afterSwap', window.initArticleAnchors);
+})();
+
+window.aiAbortController = null; 
+window.lastUserMessage = ""; 
+
+window.toggleAIWindow = function() {
+    var win = document.getElementById('ai-window');
+    if (win) {
+        var currentDisplay = window.getComputedStyle(win).display;
+        win.style.display = (currentDisplay === 'none') ? 'flex' : 'none';
+    }
+};
+
+window.copyToClipboard = function(text, btn) {
+    navigator.clipboard.writeText(text).then(function() {
+        var originalInner = btn.innerHTML;
+        btn.innerHTML = '✅ 已复制'; 
+        setTimeout(function() { btn.innerHTML = originalInner; }, 2000);
+    });
+};
+
+window.regenerateAI = function() {
+    if (window.lastUserMessage) {
+        window.sendToAI(window.lastUserMessage);
+    }
+};
+
+window.scrollToText = function(searchText) {
+    console.log("正在检索原文片段:", searchText);
+    
+    const entryContent = document.querySelector('.entry-content') || 
+                         document.querySelector('.article-content') || 
+                         document.getElementById('content') ||
+                         document.querySelector('article');
+    
+    if (!entryContent) {
+        console.error("找不到正文容器");
+        return;
+    }
+
+    const paras = Array.from(entryContent.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, strong, span'));
+    let found = false;
+
+    for (let p of paras) {
+        if (p.innerText.replace(/\s+/g, '').includes(searchText.replace(/\s+/g, ''))) {
+            p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            const originalBg = p.style.backgroundColor;
+            p.style.transition = "background-color 0.5s ease";
+            p.style.backgroundColor = "#fff3cd"; 
+            
+            setTimeout(() => {
+                p.style.backgroundColor = originalBg;
+            }, 2500);
+            
+            found = true;
+            break; 
+        }
+    }
+
+    if (!found) console.warn("未能匹配到原文片段:", searchText);
+};
+
+window.sendToAI = async function(customMsg) {
+    if (window.aiAbortController) {
+        window.aiAbortController.abort();
+        window.aiAbortController = null;
+        updateSendButton(false);
+        return;
+    }
+
+    var input = document.getElementById('ai-input');
+    var chatBox = document.getElementById('ai-chat-content');
+    var text = customMsg ? customMsg : (input ? input.value.trim() : '');
+    
+    if (!text || !chatBox) return;
+
+    window.lastUserMessage = text;
+
+    var userRow = document.createElement('div');
+    userRow.style = "display: flex; justify-content: flex-end; width: 100%; margin-bottom: 12px;";
+    userRow.innerHTML = `<div style="background-color: #7367f0; color: white; padding: 10px 16px; border-radius: 15px 15px 2px 15px; max-width: 85%; font-size: 14px; word-break: break-all;">${text}</div>`;
+    chatBox.appendChild(userRow);
+    if (!customMsg && input) input.value = '';
+
+    var aiRow = document.createElement('div');
+    aiRow.style = "display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 12px;";
+    var aiMsgDiv = document.createElement('div');
+    aiMsgDiv.className = "markdown-body"; 
+    aiMsgDiv.style = "background-color: #f1f0f0; color: #333; padding: 10px 16px; border-radius: 15px 15px 15px 2px; max-width: 85%; font-size: 14px; transition: all 0.2s;";
+    aiMsgDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+    
+    var toolbar = document.createElement('div');
+    toolbar.style = "display: flex; gap: 10px; margin-top: 5px; margin-left: 5px; opacity: 0; transition: opacity 0.3s; pointer-events: none;";
+    
+    aiRow.appendChild(aiMsgDiv);
+    aiRow.appendChild(toolbar);
+    chatBox.appendChild(aiRow);
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    updateSendButton(true);
+    window.aiAbortController = new AbortController();
+
+    try {
+        var isGreeting = text.length < 5 && /你好|嗨|hello/i.test(text);
+        var url = "/article/ai-api/?article_id={{ article.id }}&message=" + encodeURIComponent(text);
+        
+        var response = await fetch(url, { signal: window.aiAbortController.signal });
+        var reader = response.body.getReader();
+        var decoder = new TextDecoder();
+        var accumulatedText = "";
+        aiMsgDiv.innerHTML = ""; 
+
+        while (true) {
+            var result = await reader.read();
+            if (result.done) break;
+            accumulatedText += decoder.decode(result.value, { stream: true });
+
+            let htmlContent = window.marked ? marked.parse(accumulatedText) : accumulatedText.replace(/\n/g, '<br>');
+
+            htmlContent = htmlContent.replace(/<a href="(.*?)">(\d+)<\/a>/g, function(match, quote, number) {
+                const decodedQuote = decodeURIComponent(quote);
+                return `<a href="javascript:void(0)" 
+                           onclick="event.preventDefault(); window.scrollToText('${decodedQuote.replace(/'/g, "\\'")}')" 
+                           style="color: #7367f0; font-weight: bold; text-decoration: underline; cursor: pointer;">
+                           [${number}]
+                        </a>`;
+            });
+
+            htmlContent = htmlContent.replace(/\[(\d+)\]\((.*?)\)/g, function(match, number, quote) {
+                return `<a href="javascript:void(0)" 
+                           onclick="event.preventDefault(); window.scrollToText('${quote.replace(/'/g, "\\'")}')" 
+                           style="color: #7367f0; font-weight: bold; text-decoration: underline; cursor: pointer;">
+                           [${number}]
+                        </a>`;
+            });
+
+            aiMsgDiv.innerHTML = htmlContent;
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        showActionButtons(toolbar, accumulatedText);
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            aiMsgDiv.innerHTML += '<em style="color:#999; font-size:12px; display:block; margin-top:5px;">(已停止)</em>';
+            showActionButtons(toolbar, accumulatedText || ""); 
+        } else {
+            aiMsgDiv.innerHTML = `<span style="color: red;">错误: ${err.message}</span>`;
+        }
+    } finally {
+        window.aiAbortController = null;
+        updateSendButton(false);
+    }
+};
+
+function showActionButtons(toolbar, content) {
+    toolbar.innerHTML = `
+        <button onclick="window.copyToClipboard(\`${content.replace(/`/g, '\\`').replace(/\$/g, '\\$')}\`, this)" style="background:none; border:none; color:#7367f0; font-size:11px; cursor:pointer; padding:0; display:flex; align-items:center; gap:3px;">📋 复制</button>
+        <button onclick="window.regenerateAI()" style="background:none; border:none; color:#7367f0; font-size:11px; cursor:pointer; padding:0; display:flex; align-items:center; gap:3px;">🔄 重新生成</button>
+    `;
+    toolbar.style.opacity = "1";
+    toolbar.style.pointerEvents = "auto";
+}
+
+function updateSendButton(isStreaming) {
+    var btn = document.getElementById('ai-send-btn');
+    if (!btn) return;
+    if (isStreaming) {
+        btn.innerHTML = '<svg style="width:16px;height:16px" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>';
+        btn.style.background = "#ff4d4f";
+    } else {
+        btn.innerHTML = '<svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>';
+        btn.style.background = "#7367f0";
+    }
+}
+
+window.handleAIKeydown = function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        window.sendToAI();
+    }
+};
+
+window.initAIScripts = function() {
+    var aiInput = document.getElementById('ai-input');
+    if (aiInput) {
+        aiInput.removeEventListener('keydown', window.handleAIKeydown);
+        aiInput.addEventListener('keydown', window.handleAIKeydown);
+    }
+};
+
+(function() {
+    if (document.readyState === 'complete') window.initAIScripts();
+    else window.addEventListener('load', window.initAIScripts);
+    document.body.addEventListener('htmx:afterSwap', window.initAIScripts);
+})();
+
+// ==========================================
+// 三连按钮功能脚本 (修复版)
+// ==========================================
+document.addEventListener('DOMContentLoaded', function() {
+    // 获取 CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // 点赞
+    document.querySelectorAll('.like-btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            const articleId = this.dataset.id;
+            const countSpan = this.querySelector('.like-count');
+            
+            fetch(`/article/${articleId}/like/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    countSpan.textContent = data.likes;
+                    this.classList.add('liked');
+                }
+            });
+        });
+    });
+
+    // 点踩（支持取消）
+    document.querySelectorAll('.dislike-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const articleId = this.dataset.id;
+            const countSpan = this.querySelector('.dislike-count');
+            const isDisliked = this.classList.contains('disliked');
+            
+            fetch(`/article/${articleId}/dislike/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    cancel: isDisliked
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    countSpan.textContent = data.dislikes;
+                    if (isDisliked) {
+                        this.classList.remove('disliked');
+                    } else {
+                        this.classList.add('disliked');
+                    }
+                }
+            });
+        });
+    });
+
+    // ==========================================
+    // 转发按钮功能 (点击复制，悬停二维码)
+    // ==========================================
+    const shareWrapper = document.querySelector('.share-wrapper');
+    if (shareWrapper) {
+        const shareBtn = document.querySelector('.share-btn');
+        const qrcodePopup = document.querySelector('.qrcode-popup');
+        const shareHoverText = document.querySelector('.share-hover-text');
+        const shareCount = document.querySelector('.share-count');
+        const url = window.location.href;
+        
+        // 生成二维码
+        if (document.getElementById('qrcode')) {
+            new QRCode(document.getElementById('qrcode'), {
+                text: url,
+                width: 150,
+                height: 150,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        // 点击转发按钮复制链接
+        shareBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const articleId = this.dataset.id;
+            
+            navigator.clipboard.writeText(url).then(() => {
+                fetch(`/article/${articleId}/share/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        shareCount.textContent = data.shares;
+                        shareBtn.classList.add('shared');
+                        
+                        const originalText = shareHoverText.textContent;
+                        shareHoverText.textContent = '✅ 已复制';
+                        shareHoverText.classList.add('copy-success');
+                        setTimeout(() => {
+                            shareHoverText.textContent = originalText;
+                            shareHoverText.classList.remove('copy-success');
+                        }, 1500);
+                    }
+                });
+            });
+        });
+
+        // 悬停控制
+        shareWrapper.addEventListener('mouseleave', function() {
+            setTimeout(() => {
+                if (!shareWrapper.matches(':hover')) {
+                    qrcodePopup.style.display = 'none';
+                    shareHoverText.style.display = 'none';
+                }
+            }, 300);
+        });
+    }
+});
+</script>
+
+<script>
+// 确保 AI 助手按钮能点
+document.addEventListener('DOMContentLoaded', function() {
+    const bubble = document.getElementById('ai-assistant-bubble');
+    if (bubble && typeof window.toggleAIWindow === 'function') {
+        // 强制绑定（覆盖任何可能丢失的绑定）
+        bubble.onclick = window.toggleAIWindow;
+    }
+});
+</script>
+
+{% endblock %}

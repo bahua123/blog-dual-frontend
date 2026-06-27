@@ -1,0 +1,179 @@
+{% extends "share_layout/base.html" %}
+{% load blog_tags %}
+
+{% block content %}
+<div class="container" style="margin-top: 30px; margin-bottom: 50px;">
+    <!-- 第一行统计卡片 (原来的三个保持不变) -->
+    <div class="row" style="margin-bottom: 25px;">
+        <div class="col-md-4">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #7367f0; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">文章总数</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #7367f0;">{{ total_articles|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #32cc70; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">总阅读量</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #32cc70;">{{ total_views|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #ff9f43; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">分类数量</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #ff9f43;">{{ total_categories|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增第二行统计卡片 (完全独立，不影响上面) -->
+    <div class="row" style="margin-bottom: 25px;">
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #ea5455; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">评论总数</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #ea5455;">{{ total_comments|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #ff9f43; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">点赞总数</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #ff9f43;">{{ total_likes|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #32cc70; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">转发总数</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #32cc70;">{{ total_shares|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #00cfe8; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">标签总数</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #00cfe8;">{{ total_tags|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增第三行统计卡片 -->
+    <div class="row" style="margin-bottom: 30px;">
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #7367f0; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">注册用户数</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #7367f0;">{{ total_users|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #82868b; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">平均阅读量</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #82868b;">{{ avg_views|default:0|floatformat:0 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-default" style="border-radius: 8px; border-left: 5px solid #32cc70; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+                <div class="panel-body text-center">
+                    <p class="text-muted" style="margin-bottom: 5px; font-size: 14px;">有评论文章</p>
+                    <h2 style="margin: 0; font-weight: bold; color: #32cc70;">{{ articles_with_comments|default:0 }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-7">
+            <div class="panel panel-default" style="border-radius: 8px;">
+                <div class="panel-body">
+                    <div id="bar-chart" style="width: 100%; height: 400px; min-height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="panel panel-default" style="border-radius: 8px;">
+                <div class="panel-body">
+                    <div id="pie-chart" style="width: 100%; height: 400px; min-height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.staticfile.net/echarts/5.4.3/echarts.min.js"></script>
+
+<script type="text/javascript">
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- 1. 数据准备 (增加安全兜底) ---
+        var names_raw = {{ names|safe|default:"[]" }};
+        var views_raw = {{ views|safe|default:"[]" }};
+        var pie_raw = {{ pie_data|safe|default:"[]" }};
+
+        // --- 2. 渲染柱状图 ---
+        if (names_raw.length > 0) {
+            var barChart = echarts.init(document.getElementById('bar-chart'));
+            barChart.setOption({
+                title: { text: '文章阅读排行榜 (Top 10)', left: 'center' },
+                tooltip: { trigger: 'axis' },
+                grid: { bottom: '20%' },
+                xAxis: { 
+                    type: 'category', 
+                    data: names_raw, 
+                    axisLabel: { rotate: 35, interval: 0, fontSize: 10 } 
+                },
+                yAxis: { type: 'value', name: '阅读量' },
+                series: [{ 
+                    name: '阅读量',
+                    data: views_raw, 
+                    type: 'bar', 
+                    itemStyle: { color: '#7367f0', borderRadius: [4, 4, 0, 0] },
+                    barWidth: '40%'
+                }]
+            });
+        } else {
+            document.getElementById('bar-chart').innerHTML = '<p style="text-align:center;line-height:400px;color:#999;">暂无文章数据</p>';
+        }
+
+        // --- 3. 渲染玫瑰图 ---
+        if (pie_raw.length > 0) {
+            var pieChart = echarts.init(document.getElementById('pie-chart'));
+            pieChart.setOption({
+                title: { text: '内容分类分布', left: 'center' },
+                tooltip: { trigger: 'item', formatter: '{b}: {c} 篇 ({d}%)' },
+                legend: { bottom: '0', left: 'center', itemWidth: 8, itemHeight: 8, textStyle: {fontSize: 10} },
+                series: [{
+                    name: '分类占比',
+                    type: 'pie',
+                    radius: [30, 120],
+                    center: ['50%', '45%'],
+                    roseType: 'radius',
+                    itemStyle: { borderRadius: 8 },
+                    data: pie_raw,
+                    color: ['#7367f0', '#32cc70', '#ff9f43', '#ea5455', '#00cfe8', '#82868b']
+                }]
+            });
+        } else {
+            document.getElementById('pie-chart').innerHTML = '<p style="text-align:center;line-height:400px;color:#999;">暂无分类数据</p>';
+        }
+
+        // --- 4. 响应式缩放 ---
+        window.addEventListener('resize', function() {
+            if (typeof barChart !== 'undefined') barChart.resize();
+            if (typeof pieChart !== 'undefined') pieChart.resize();
+        });
+    });
+</script>
+{% endblock %}

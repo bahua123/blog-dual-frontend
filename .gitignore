@@ -1,0 +1,40 @@
+# === Dependencies ===
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+venv_*
+*.egg-info/
+
+# === IDE ===
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Environment ===
+.env
+
+# === Django ===
+backend/collectedstatic/
+backend/logs/
+backend/uploads/
+backend/djangoblog/pyvenv.cfg
+backend/static/djangoblog/
+backend/*.sql
+
+# === Astro ===
+frontend/dist/
+node_modules/
+.pnpm-store/
+
+# === Logs ===
+*.log
+
+# === Media ===
+backend/blog/static/blog/js/*.map
