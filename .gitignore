@@ -37,4 +37,4 @@ node_modules/
 *.log
 
 # === Media ===
-backend/blog/static/blog/js/*.map
+backend/blog/static/blog/js/*.mapinfluxdb-query-README.md

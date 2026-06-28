@@ -121,7 +121,7 @@ upload_files() {
     
     # 创建远程目录
     print_color "\n正在创建远程目录..." $YELLOW
-    ssh -o StrictHostKeyChecking=no -p $VPS_PORT ${VPS_USER}@${VPS_IP} "mkdir -p /home/bahua/blog/python/DjangoBlog" 2>/dev/null
+    ssh -o StrictHostKeyChecking=no -p $VPS_PORT ${VPS_USER}@${VPS_IP} "mkdir -p /home/your_user/blog/python/DjangoBlog" 2>/dev/null
     
     # 上传项目文件
     print_color "正在上传项目文件 (可能需要几分钟)..." $YELLOW

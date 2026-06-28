@@ -36,9 +36,9 @@ DEBUG = env_to_bool('DJANGO_DEBUG', True)
 TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
 # ALLOWED_HOSTS = []
-ALLOWED_HOSTS = ['*', '127.0.0.1', 'blog.bahua.de']
+ALLOWED_HOSTS = ['*', '127.0.0.1']
 # django 4.0新增配置
-CSRF_TRUSTED_ORIGINS = ['https://blog.bahua.de']
+CSRF_TRUSTED_ORIGINS = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', 'https://blog.yourdomain.com').split(',')
 # Application definition
 
 
@@ -113,8 +113,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'djangoblog',
-        'USER': 'root',
-        'PASSWORD': 'admin',
+        'USER': os.environ.get('DJANGO_DB_USER', 'root'),
+        'PASSWORD': os.environ.get('DJANGO_DB_PASSWORD', 'your_db_password_here'),
         'HOST': '127.0.0.1',
         'PORT': 3306,
         'OPTIONS': {
@@ -477,7 +477,7 @@ DEFAULT_FROM_EMAIL = f"博客系统通知 <{EMAIL_HOST_USER}>" # 发件人显示
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@example.com")
 
 # 你的博客域名
-SITE_DOMAIN = 'blog.bahua.de'
+SITE_DOMAIN = os.environ.get('SITE_DOMAIN', 'blog.yourdomain.com')
 SITE_PROTOCOL = 'https'  # 如果你用了 SSL
 
 # 让 Django 使用这个域名生成绝对链接
