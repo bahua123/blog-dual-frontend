@@ -39,12 +39,12 @@
 管理员在后台写文章 → MySQL 存储
          │
          ├─ DjangoBlog 原生模板前端即时显示（注册用户可评论）
+         │   └─ DeepSeek 智能助手（文章详情页 ⚡ 流式问答 + 原文溯源）
          │
          ├─ REST API 提供 JSON 数据
          │
          └─ sync_firefly 命令 → Firefly Astro 静态前端（访客阅读）
-                                    │
-                               DeepSeek AI 助手（流式回答 + 原文溯源）
+              └─ AI 摘要（折叠卡片，直调 DeepSeek）
 ```
 
 ## 核心亮点
@@ -62,9 +62,13 @@
 
 ### 2. DeepSeek AI 集成 (★ 自主开发)
 
-- **AI 阅读助手** — 读者提问，AI 基于文章内容流式回答，支持原文溯源引用
-- **AI 文章润色** — 管理员在编辑器中调用 AI 优化文章表达
-- **AI 智能分析** — 自动分析文章结构、可读性并提出改进建议
+AI 功能按前端分布，两端各自独立调用 DeepSeek：
+
+| 功能 | 所在端 | 说明 |
+|------|--------|------|
+| ⚡ **DeepSeek 智能助手** | Django 文章详情页 | 读者提问，流式回答，支持原文溯源滚动定位 |
+| 📝 **AI 智能建议** | Django 后台编辑器 | 分析文章结构，勾选建议后一键润色 |
+| ✨ **AI 摘要** | Firefly 文章详情页 | 可折叠卡片，自动生成 100-200 字摘要（localStorage 缓存 24h） |
 
 ### 3. REST API 层 (★ 自主开发)
 
@@ -126,12 +130,13 @@ cp .env.example .env
 
 | 变量 | 说明 | 必填 |
 |------|------|:----:|
-| `DEEPSEEK_API_KEY` | DeepSeek API 密钥（[申请地址](https://platform.deepseek.com/)） | ✅ |
+| `DEEPSEEK_API_KEY` | DeepSeek API 密钥（[申请地址](https://platform.deepseek.com/)） | Django 端 ✅ |
+| `PUBLIC_DEEPSEEK_API_KEY` | Firefly 端 DeepSeek 密钥（同上） | Firefly 端 ✅ |
 | `EMAIL_HOST_USER` | SMTP 邮箱地址（用于评论通知） | ❌ |
 | `EMAIL_HOST_PASSWORD` | SMTP 邮箱授权码 | ❌ |
 | `DJANGO_SECRET_KEY` | Django 密钥（不填则使用默认值） | ❌ |
 
-> **注意**：DeepSeek AI 助手需要有效的 API Key 才能工作。不配置时 AI 功能会返回错误提示，不影响博客基础使用。
+> **注意**：DeepSeek AI 需要有效的 API Key。Django 和 Firefly 端需分别配置 `DEEPSEEK_API_KEY` 和 `PUBLIC_DEEPSEEK_API_KEY`。不配置时 AI 功能会返回错误提示，不影响博客基础使用。
 
 ### 3. 配置数据库
 
@@ -226,6 +231,8 @@ docker-compose up -d
 **Firefly 前端改造：**
 - `firefly-frontend/src/components/DjangoArticlesLoader.astro` — 文章列表加载组件
 - `firefly-frontend/src/utils/djangoApi.ts` — Django API 调用工具
+- `firefly-frontend/src/components/widget/AiSummary.astro` — AI 摘要折叠卡片组件
+- `firefly-frontend/src/pages/api/ai-summary.ts` — AI 摘要 API（Astro Serverless，直调 DeepSeek）
 - `firefly-frontend/src/pages/django-test.astro` — 集成测试页面
 
 **部署相关：**
