@@ -1,6 +1,6 @@
 # DjangoBlog + Firefly 双前端博客系统 · DeepSeek AI 赋能
 
-一款基于 Python 的个人博客系统，采用 **"一后端双前端"** 架构：DjangoBlog 提供内容管理后台与完整前端页面，Firefly（Astro 静态站点）作为面向读者的第二前端，两者共享同一数据库，并通过 REST API 进行数据交互。集成 DeepSeek AI 实现内容摘要、文章润色与阅读辅助。
+一款基于 Python 的个人博客系统，采用 **"一后端双前端"** 架构：DjangoBlog 提供内容管理后台与完整前端页面，Firefly（Astro 静态站点）作为面向读者的第二前端，两者共享同一数据库，并通过 REST API 进行数据交互。集成 DeepSeek AI 实现文章摘要、智能问答与编辑润色。
 
 ## 项目架构
 
@@ -21,15 +21,17 @@
          │          │             │  ┌────────┐ │
          │ 访客阅读  │             │  │原生模板 │ │
          │ 无需注册  │             │  │前端页面  │ │
-         └──────────┘             │  └────────┘ │
-                                  │  注册/评论  │
+         │          │             │  └────────┘ │
+         │ ✨ AI 摘要│             │  注册/评论  │
+         └──────────┘             │  ⚡ 智能助手 │
+                                  │  📝 AI建议   │
                                   └──────┬──────┘
                                          │
                       ┌──────────────────┼──────────────────┐
                       │                  │                  │
                  ┌────▼────┐      ┌──────▼──────┐    ┌─────▼─────┐
                  │ DeepSeek│      │   MySQL     │    │Elasticsearch│
-                 │ AI 服务 │      │  数据库     │    │  全文搜索   │
+                 │ Chat API│      │  数据库     │    │  全文搜索   │
                  └─────────┘      └─────────────┘    └───────────┘
 ```
 
@@ -222,7 +224,7 @@ docker-compose up -d
 以下代码为本项目新增，不属于上游项目：
 
 **DjangoBlog 后端改造：**
-- `django-blog/blog/views.py` — DeepSeek AI 助手（`ai_assistant_api`）、AI 内容分析（`ai_analyze_content`）、AI 润色（`ai_polish_content`）
+- `django-blog/blog/views.py` — DeepSeek 智能助手（`ai_assistant_api`）、AI 内容分析（`ai_analyze_content`）、AI 润色（`ai_polish_content`）
 - `django-blog/blog/static/blog/js/ai_assistant.js` — AI 助手前端 UI 组件
 - `django-blog/api/` — 完整的 REST API 层（views/serializers/urls）
 - `django-blog/blog/management/commands/sync_firefly.py` — 文章同步命令
